@@ -219,7 +219,8 @@ mapping from requirement to verification stays visible.
 | DE-2 | CI on PRs: conventional-commit PR title, typecheck, lint, unit tests, build, licence check, Playwright E2E.                                                                                                                            |
 | DE-3 | **Edge images**: every push to `main` builds and pushes `ghcr.io/serraniel/sweetfolio:edge` (+ `edge-<sha>`).                                                                                                                          |
 | DE-4 | **Releases via release-please**: release PR maintains `CHANGELOG.md` and version; merging it tags the release and publishes `latest`, `X`, `X.Y`, `X.Y.Z` images with the version baked in.                                            |
-| DE-5 | Dependabot (npm + actions, grouped minor/patch) with auto-merge of patch/minor once CI is green. CodeQL analysis.                                                                                                                      |
+| DE-5 | Dependabot (npm incl. `tools/mcp-server` + actions + Docker, grouped minor/patch) with auto-merge of patch/minor once CI is green (CI also builds and smoke-tests the MCP server). CodeQL analysis.                                    |
+| DE-6 | **Weekly image rebuild**: every Monday the latest release is rebuilt with the newest nginx base image and re-pushed as `latest`, `X.Y` and `X`; `X.Y.Z` stays the original release image.                                              |
 
 ---
 

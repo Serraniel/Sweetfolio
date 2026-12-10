@@ -16,6 +16,17 @@ updates:
       # svelte-check only support ^6. Remove once they allow 7.
       - dependency-name: typescript
         versions: ['>=7.0.0']
+  # The local MCP server (EX-8) is not part of the app or the image, so its
+  # updates never trigger a release.
+  - package-ecosystem: npm
+    directory: /tools/mcp-server
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build(mcp-server)
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
