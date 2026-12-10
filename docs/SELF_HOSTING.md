@@ -17,6 +17,8 @@ or with `docker compose up -d` using the bundled [docker-compose.yml](../docker-
 | `edge`              | Newest build of `main` (may be unstable)  |
 | `edge-<sha>`        | A specific `main` commit                  |
 
+`latest`, `X.Y` and `X` are rebuilt every Monday from the latest release with the newest nginx base image, so security fixes in the base image arrive without a new release. `X.Y.Z` stays exactly the image published with the release.
+
 Images are built for `linux/amd64` and `linux/arm64`.
 
 > **Upgrading from ≤ 0.5.x:** the container now listens on port **8080** instead of 80 (it runs as non-root). Change your port mapping from `-p X:80` to `-p X:8080`.
