@@ -6,10 +6,80 @@ import type { AssetClassification, PricePoint } from '#lib/domain/types.ts';
 import { instantToBerlinDate } from '#lib/core/dates.ts';
 import { normalizeSeries } from '#lib/core/series.ts';
 import { exposureFromSnapshot, type ExposureSnapshot } from '#lib/core/exposure.ts';
-import { getJSON, type RequestOptions } from './http.ts';
+import { getJSON, HttpError, type RequestOptions } from './http.ts';
 import type { InstrumentData, InstrumentInfo } from './types.ts';
 
 export const ONVISTA_BASE = 'https://api.onvista.de/api/v1';
+
+/**
+ * Onvista answers bursts with HTTP 429 and then blocks the client for minutes,
+ * so every Onvista request (refresh, import, crisis data) goes through one
+ * queue: one request at a time, a minimum gap between them, and on 429 a
+ * pause with increasing waits before the same request is tried again. When
+ * Onvista still refuses, further requests fail at once during a cooldown
+ * instead of each waiting through the backoff again.
+ */
+export const pacing = { minIntervalMs: 400, backoffMs: [5_000, 15_000, 45_000], cooldownMs: 120_000 };
+
+/** Onvista kept answering 429 after all retries. */
+export class RateLimitError extends HttpError {
+	constructor() {
+		super('Onvista is limiting requests (HTTP 429, too many in a short time). Try again in a few minutes.', 429);
+		this.name = 'RateLimitError';
+	}
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+let nextAt = 0;
+let blockedUntil = 0;
+
+/** Forget waits and cooldowns (tests). */
+export function resetPacing() {
+	nextAt = 0;
+	blockedUntil = 0;
+}
+
+function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
+	if (ms <= 0) return Promise.resolve();
+	return new Promise((resolve, reject) => {
+		const done = () => {
+			signal?.removeEventListener('abort', abort);
+			resolve();
+		};
+		const timer = setTimeout(done, ms);
+		const abort = () => {
+			clearTimeout(timer);
+			reject(signal!.reason);
+		};
+		signal?.addEventListener('abort', abort, { once: true });
+	});
+}
+
+async function paced<T>(url: string, opts?: RequestOptions): Promise<T> {
+	for (let attempt = 0; ; attempt++) {
+		if (Date.now() < blockedUntil) throw new RateLimitError();
+		await sleep(nextAt - Date.now(), opts?.signal);
+		nextAt = Date.now() + pacing.minIntervalMs;
+		try {
+			return await getJSON<T>(url, opts);
+		} catch (err) {
+			if (!(err instanceof HttpError) || err.status !== 429) throw err;
+			const wait = pacing.backoffMs[attempt];
+			if (wait === undefined) {
+				blockedUntil = Date.now() + pacing.cooldownMs;
+				throw new RateLimitError();
+			}
+			nextAt = Date.now() + wait;
+		}
+	}
+}
+
+/** Queued Onvista GET (see `pacing`). */
+function ovGet<T>(url: string, opts?: RequestOptions): Promise<T> {
+	const run = queue.then(() => paced<T>(url, opts));
+	queue = run.catch(() => undefined);
+	return run;
+}
 
 interface SearchHit {
 	entityType: string;
@@ -68,7 +138,7 @@ export function classificationFor(entityType: string): AssetClassification {
 }
 
 export async function search(query: string, opts?: RequestOptions): Promise<SearchResponse> {
-	return getJSON<SearchResponse>(`${ONVISTA_BASE}/instruments/search/facet?perType=10&searchValue=${encodeURIComponent(query)}`, opts);
+	return ovGet<SearchResponse>(`${ONVISTA_BASE}/instruments/search/facet?perType=10&searchValue=${encodeURIComponent(query)}`, opts);
 }
 
 export async function findInstrument(query: string, opts?: RequestOptions): Promise<SearchHit | null> {
@@ -104,7 +174,7 @@ function readSnapshot(raw: SnapshotResponse) {
 export async function snapshot(hit: SearchHit, opts?: RequestOptions) {
 	const path = TYPE_PATHS[hit.entityType] ?? hit.entityType.toLowerCase();
 	const id = hit.entityType === 'CRYPTO' || !hit.isin ? encodeURIComponent(hit.entityValue) : `ISIN:${encodeURIComponent(hit.isin)}`;
-	return readSnapshot(await getJSON<SnapshotResponse>(`${ONVISTA_BASE}/${path}/${id}/snapshot`, opts));
+	return readSnapshot(await ovGet<SnapshotResponse>(`${ONVISTA_BASE}/${path}/${id}/snapshot`, opts));
 }
 
 export function toPricePoints(data: HistoryResponse): PricePoint[] {
@@ -126,7 +196,7 @@ export async function history(hit: SearchHit, idNotation: number, startDate = '2
 	const url =
 		`${ONVISTA_BASE}/instruments/${encodeURIComponent(hit.entityType)}/${encodeURIComponent(hit.entityValue)}/eod_history` +
 		`?idNotation=${idNotation}&range=MAX&startDate=${startDate}`;
-	return toPricePoints(await getJSON<HistoryResponse>(url, opts));
+	return toPricePoints(await ovGet<HistoryResponse>(url, opts));
 }
 
 /** Onvista returns at most this many points per request; longer histories are paged. */
@@ -146,7 +216,7 @@ export async function longHistory(
 		const url =
 			`${ONVISTA_BASE}/instruments/${encodeURIComponent(entityType)}/${encodeURIComponent(entityValue)}/eod_history` +
 			`?idNotation=${idNotation}&range=MAX&startDate=${start}`;
-		const data = await getJSON<HistoryResponse>(url, opts);
+		const data = await ovGet<HistoryResponse>(url, opts);
 		const points = toPricePoints(data);
 		all.push(...points);
 		if ((data.datetimeLast?.length ?? 0) < PAGE_LIMIT || points.length === 0) break;
@@ -199,7 +269,8 @@ export async function lookupInfo(query: string, opts?: RequestOptions): Promise<
 			classification: classificationFor(hit.entityType),
 			exposure: snap.exposure
 		};
-	} catch {
+	} catch (err) {
+		if (err instanceof RateLimitError) throw err;
 		return { name: hit.name, isin: hit.isin ?? null, wkn: null, currency: null, classification: classificationFor(hit.entityType) };
 	}
 }

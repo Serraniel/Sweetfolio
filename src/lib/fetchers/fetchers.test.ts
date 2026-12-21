@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchEurRate, parseEcbCsv } from './ecb.ts';
 import { fetchAny, fetchSecurity } from './market-data.ts';
 import * as coingecko from './coingecko.ts';
-import { toPricePoints } from './onvista.ts';
+import { pacing, resetPacing, toPricePoints } from './onvista.ts';
 import { viaProxy } from './http.ts';
 
 const settings = { alphaVantageApiKey: '', corsProxyUrl: '', dataSourcePrimary: 'onvista' as const, mainCurrency: 'EUR' };
@@ -19,7 +19,79 @@ function mockFetch(routes: Array<[RegExp, unknown, number?]>) {
 	return calls;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+const defaultPacing = { ...pacing, backoffMs: [...pacing.backoffMs] };
+beforeEach(() => {
+	Object.assign(pacing, { minIntervalMs: 0, backoffMs: [], cooldownMs: 0 });
+	resetPacing();
+});
+afterEach(() => {
+	vi.unstubAllGlobals();
+	Object.assign(pacing, defaultPacing);
+});
+
+const SEARCH: [RegExp, unknown] = [
+	/search\/facet/,
+	{ instrument: { entityType: 'ETF', entityValue: '12345', isin: 'IE00B4L5Y983', name: 'iShares' } }
+];
+const SNAPSHOT: [RegExp, unknown] = [
+	/snapshot/,
+	{ instrument: { name: 'iShares' }, quote: { isoCurrency: 'EUR' }, chart: { idNotation: 99 } }
+];
+const HISTORY: [RegExp, unknown] = [/eod_history/, { datetimeLast: [Date.UTC(2024, 0, 15, 23) / 1000], last: [81] }];
+
+describe('SC-5 Onvista rate limit', () => {
+	it('retries a 429 after a pause and succeeds', async () => {
+		pacing.backoffMs = [10];
+		let refused = 1;
+		const calls: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			calls.push(url);
+			if (url.includes('snapshot') && refused-- > 0) return new Response('', { status: 429 });
+			const route = [SEARCH, SNAPSHOT, HISTORY].find(([re]) => re.test(url))!;
+			return new Response(JSON.stringify(route[1]));
+		});
+		const r = await fetchSecurity('IE00B4L5Y983', settings);
+		expect(r.ok).toBe(true);
+		expect(calls.filter((c) => c.includes('snapshot'))).toHaveLength(2);
+	});
+	it('gives up with a clear message and then fails at once during the cooldown', async () => {
+		pacing.backoffMs = [5, 5];
+		pacing.cooldownMs = 60_000;
+		let count = 0;
+		vi.stubGlobal('fetch', async () => {
+			count++;
+			return new Response('', { status: 429 });
+		});
+		const r = await fetchSecurity('IE00B4L5Y983', settings);
+		expect(r.ok).toBe(false);
+		if (r.ok) return;
+		expect(r.rateLimited).toBe(true);
+		expect(r.error).toContain('Onvista is limiting requests');
+		expect(count).toBe(3);
+		const again = await fetchSecurity('DE0007236101', settings);
+		expect(again.ok === false && again.rateLimited).toBe(true);
+		expect(count).toBe(3);
+	});
+	it('sends one request at a time with a gap', async () => {
+		pacing.minIntervalMs = 20;
+		let inFlight = 0;
+		let maxInFlight = 0;
+		const starts: number[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			starts.push(Date.now());
+			maxInFlight = Math.max(maxInFlight, ++inFlight);
+			await new Promise((r) => setTimeout(r, 5));
+			inFlight--;
+			const route = [SEARCH, SNAPSHOT, HISTORY].find(([re]) => re.test(url))!;
+			return new Response(JSON.stringify(route[1]));
+		});
+		const [a, b] = await Promise.all([fetchSecurity('IE00B4L5Y983', settings), fetchSecurity('IE00B4L5Y983', settings)]);
+		expect(a.ok && b.ok).toBe(true);
+		expect(maxInFlight).toBe(1);
+		expect(starts).toHaveLength(6);
+		for (let i = 1; i < starts.length; i++) expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(18);
+	});
+});
 
 describe('SC-1 Onvista', () => {
 	it('searches, snapshots and uses eod_history', async () => {

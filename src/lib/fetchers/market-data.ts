@@ -12,14 +12,16 @@ type Attempt = { name: string; run: () => Promise<InstrumentData> };
 
 async function firstSuccess(attempts: Attempt[], fallbackMessage: string): Promise<FetchOutcome> {
 	const errors: string[] = [];
+	let rateLimited = false;
 	for (const a of attempts) {
 		try {
 			return { ok: true, data: await a.run() };
 		} catch (err) {
+			if (err instanceof onvista.RateLimitError) rateLimited = true;
 			errors.push(err instanceof Error ? err.message : String(err));
 		}
 	}
-	return { ok: false, error: [fallbackMessage, ...errors].join(' ') };
+	return { ok: false, error: [fallbackMessage, ...errors].join(' '), rateLimited };
 }
 
 export async function fetchSecurity(identifier: string, settings: SourceSettings, signal?: AbortSignal): Promise<FetchOutcome> {

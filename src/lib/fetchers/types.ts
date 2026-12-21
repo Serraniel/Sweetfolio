@@ -21,4 +21,7 @@ export interface InstrumentInfo {
 	exposure?: Exposure | null;
 }
 
-export type FetchOutcome = { ok: true; data: InstrumentData } | { ok: false; error: string };
+export type FetchOutcome =
+	| { ok: true; data: InstrumentData }
+	/** `rateLimited`: the source keeps refusing requests; further lookups now would fail too. */
+	| { ok: false; error: string; rateLimited?: boolean };

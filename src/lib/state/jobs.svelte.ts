@@ -43,6 +43,14 @@ class Jobs {
 			for (const [i, asset] of assets.entries()) {
 				notify.updateTask(id, { current: i + 1, detail: asset.name });
 				const outcome = await fetchSecurity(asset.isin ?? asset.wkn ?? '', app.settings);
+				if (!outcome.ok && outcome.rateLimited) {
+					// Every further request would be refused as well and only extend the block.
+					const left = assets.length - i;
+					errors.push(
+						`Stopped: Onvista is limiting requests (HTTP 429). ${left} asset${left === 1 ? ' was' : 's were'} not updated; refresh again in a few minutes.`
+					);
+					break;
+				}
 				if (!outcome.ok) {
 					errors.push(`${asset.name}: ${outcome.error}`);
 					continue;
@@ -166,6 +174,8 @@ class Jobs {
 				const ok = await m.run();
 				if (ok) await app.updateSettings({ completedMigrations: [...app.settings.completedMigrations, m.id] });
 			} catch (err) {
+				// Rate limited before any progress: retry quietly on the next start.
+				if (err instanceof onvista.RateLimitError) break;
 				notify.error(`${m.label} failed: ${err instanceof Error ? err.message : String(err)}`);
 			}
 		}
@@ -180,6 +190,8 @@ class Jobs {
 }
 
 export const jobs = new Jobs();
+
+const RATE_LIMIT_PAUSE = 'paused because Onvista is limiting requests, continues on the next start';
 
 interface Migration {
 	id: string;
@@ -267,14 +279,20 @@ const MIGRATIONS: Migration[] = [
 			const task = 'classify';
 			notify.startTask(task, 'Classifying assets', todo.length);
 			let changed = 0;
-			for (const [i, a] of todo.entries()) {
-				notify.updateTask(task, { current: i + 1, detail: a.name });
-				const info = await jobsInfo(a.isin ?? a.wkn!);
-				if (info?.classification && info.classification !== 'unknown') {
-					const latest = app.assetById.get(a.id);
-					if (latest) await app.saveAsset({ ...latest, classification: info.classification });
-					changed++;
+			try {
+				for (const [i, a] of todo.entries()) {
+					notify.updateTask(task, { current: i + 1, detail: a.name });
+					const info = await jobsInfo(a.isin ?? a.wkn!);
+					if (info?.classification && info.classification !== 'unknown') {
+						const latest = app.assetById.get(a.id);
+						if (latest) await app.saveAsset({ ...latest, classification: info.classification });
+						changed++;
+					}
 				}
+			} catch (err) {
+				if (!(err instanceof onvista.RateLimitError)) throw err;
+				notify.finishTask(task, `${changed} asset${changed === 1 ? '' : 's'} classified; ${RATE_LIMIT_PAUSE}`);
+				return false;
 			}
 			notify.finishTask(task, `${changed} asset${changed === 1 ? '' : 's'} classified`);
 			return true;
@@ -292,14 +310,20 @@ const MIGRATIONS: Migration[] = [
 			const task = 'exposure';
 			notify.startTask(task, 'Detecting what assets invest in', todo.length);
 			let changed = 0;
-			for (const [i, a] of todo.entries()) {
-				notify.updateTask(task, { current: i + 1, detail: a.name });
-				const info = i === 0 ? first : await jobsInfo(a.isin ?? a.wkn!);
-				const latest = app.assetById.get(a.id);
-				if (info?.exposure && latest) {
-					await app.saveAsset({ ...latest, exposure: mergeExposure(latest.exposure, info.exposure) });
-					changed++;
+			try {
+				for (const [i, a] of todo.entries()) {
+					notify.updateTask(task, { current: i + 1, detail: a.name });
+					const info = i === 0 ? first : await jobsInfo(a.isin ?? a.wkn!);
+					const latest = app.assetById.get(a.id);
+					if (info?.exposure && latest) {
+						await app.saveAsset({ ...latest, exposure: mergeExposure(latest.exposure, info.exposure) });
+						changed++;
+					}
 				}
+			} catch (err) {
+				if (!(err instanceof onvista.RateLimitError)) throw err;
+				notify.finishTask(task, `${changed} asset${changed === 1 ? '' : 's'} analysed; ${RATE_LIMIT_PAUSE}`);
+				return false;
 			}
 			notify.finishTask(task, `${changed} asset${changed === 1 ? '' : 's'} analysed`);
 			return true;
@@ -310,7 +334,8 @@ const MIGRATIONS: Migration[] = [
 async function jobsInfo(id: string) {
 	try {
 		return await onvista.lookupInfo(id);
-	} catch {
+	} catch (err) {
+		if (err instanceof onvista.RateLimitError) throw err;
 		return null;
 	}
 }
