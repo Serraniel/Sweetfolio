@@ -39,6 +39,21 @@
 * bump docker/login-action from 3 to 4 ([86968fd](https://github.com/Serraniel/Sweetfolio/commit/86968fd16f226c1593a7b0864a4f268ce8488aa5))
 * bump docker/metadata-action from 5 to 6 ([243443a](https://github.com/Serraniel/Sweetfolio/commit/243443a83f10d8556f7d616d745dc5ec0d6eb4f5))
 
+## [0.7.0](https://github.com/Serraniel/Sweetfolio/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* **prices:** fetch daily prices from ING when Onvista has none ([f4402b6](https://github.com/Serraniel/Sweetfolio/commit/f4402b6e6f9f40b6db03a1dbff2d39e5df6bbf0b)), refs [#189](https://github.com/Serraniel/Sweetfolio/issues/189)
+
+
+### Bug Fixes
+
+* **deps:** update hono to 4.13.28 in the MCP server ([#188](https://github.com/Serraniel/Sweetfolio/issues/188)) ([2ec37df](https://github.com/Serraniel/Sweetfolio/commit/2ec37df64f039d0f8d27b79577fba5fcd5ee3b27))
+* **deps:** update hono to 4.13.28 in the MCP server lockfile ([9c58122](https://github.com/Serraniel/Sweetfolio/commit/9c5812229087099a88857f18c6f9c4edd31c13e7))
+* **prices:** handle Onvista 429 and fall back to ING price data ([#190](https://github.com/Serraniel/Sweetfolio/issues/190)) ([9e87779](https://github.com/Serraniel/Sweetfolio/commit/9e877799a760e592f1aaef391f2d3b0cd36522b3))
+* **prices:** pace Onvista requests and stop a batch when Onvista rate-limits ([8923e97](https://github.com/Serraniel/Sweetfolio/commit/8923e97c9605c555e714dae5e18d171ab88d919c))
+
 ## [0.6.0](https://github.com/Serraniel/Sweetfolio/compare/v0.5.4...v0.6.0) (2026-11-04)
 
 
