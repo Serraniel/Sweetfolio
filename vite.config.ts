@@ -16,7 +16,18 @@ function gitTagVersion(): string | undefined {
 
 const appVersion = (process.env.APP_VERSION || gitTagVersion() || pkg.version).replace(/^v/, '');
 
+/** Same-origin proxy for ING chart data (no CORS); nginx.conf does the same in the image. */
+const proxy = {
+	'/proxy/ing/api/v1/charts/shm/': {
+		target: 'https://component-api.wertpapiere.ing.de',
+		changeOrigin: true,
+		rewrite: (path: string) => path.replace(/^\/proxy\/ing/, '')
+	}
+};
+
 export default defineConfig({
+	server: { proxy },
+	preview: { proxy },
 	plugins: [
 		sveltekit({
 			adapter: adapter({ fallback: 'index.html', precompress: false }),

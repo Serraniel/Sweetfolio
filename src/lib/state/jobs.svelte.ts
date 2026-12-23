@@ -47,7 +47,7 @@ class Jobs {
 					// Every further request would be refused as well and only extend the block.
 					const left = assets.length - i;
 					errors.push(
-						`Stopped: Onvista is limiting requests (HTTP 429). ${left} asset${left === 1 ? ' was' : 's were'} not updated; refresh again in a few minutes.`
+						`Stopped: Onvista is refusing requests (HTTP 429) and no other source had prices. ${left} asset${left === 1 ? ' was' : 's were'} not updated; refresh again later.`
 					);
 					break;
 				}
@@ -191,7 +191,7 @@ class Jobs {
 
 export const jobs = new Jobs();
 
-const RATE_LIMIT_PAUSE = 'paused because Onvista is limiting requests, continues on the next start';
+const RATE_LIMIT_PAUSE = 'paused because Onvista is refusing requests, continues on the next start';
 
 interface Migration {
 	id: string;

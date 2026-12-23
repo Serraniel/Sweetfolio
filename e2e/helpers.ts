@@ -23,6 +23,7 @@ export function germanCsv(days: number, start = 100, drift = 0.0004, seed = 1): 
 /** Block all third-party network calls so tests are deterministic and offline. */
 export async function offline(page: Page) {
 	await page.route(/^https?:\/\/(?!localhost)/, (route) => route.abort());
+	await page.route(/\/proxy\//, (route) => route.abort());
 }
 
 /** Track console errors and uncaught exceptions. */

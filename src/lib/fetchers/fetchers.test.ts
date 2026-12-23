@@ -57,20 +57,21 @@ describe('SC-5 Onvista rate limit', () => {
 	it('gives up with a clear message and then fails at once during the cooldown', async () => {
 		pacing.backoffMs = [5, 5];
 		pacing.cooldownMs = 60_000;
-		let count = 0;
-		vi.stubGlobal('fetch', async () => {
-			count++;
+		const calls: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			calls.push(url);
 			return new Response('', { status: 429 });
 		});
+		const onvistaCalls = () => calls.filter((c) => c.includes('onvista')).length;
 		const r = await fetchSecurity('IE00B4L5Y983', settings);
 		expect(r.ok).toBe(false);
 		if (r.ok) return;
 		expect(r.rateLimited).toBe(true);
-		expect(r.error).toContain('Onvista is limiting requests');
-		expect(count).toBe(3);
+		expect(r.error).toContain('Onvista is refusing requests');
+		expect(onvistaCalls()).toBe(3);
 		const again = await fetchSecurity('DE0007236101', settings);
 		expect(again.ok === false && again.rateLimited).toBe(true);
-		expect(count).toBe(3);
+		expect(onvistaCalls()).toBe(3);
 	});
 	it('sends one request at a time with a gap', async () => {
 		pacing.minIntervalMs = 20;
@@ -90,6 +91,65 @@ describe('SC-5 Onvista rate limit', () => {
 		expect(maxInFlight).toBe(1);
 		expect(starts).toHaveLength(6);
 		for (let i = 1; i < starts.length; i++) expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(18);
+	});
+});
+
+describe('SC-1 ING fallback', () => {
+	const ING: [RegExp, unknown] = [
+		/\/proxy\/ing\/api\/v1\/charts\/shm\/IE00B4L5Y983\?timeRange=Maximum$/,
+		{
+			instruments: [
+				{
+					keys: ['x', 'y'],
+					data: [
+						[Date.UTC(2024, 0, 14, 23), 80.5],
+						[Date.UTC(2024, 0, 15, 23), null],
+						[Date.UTC(2024, 0, 16, 23), 81]
+					],
+					isin: 'IE00B4L5Y983',
+					name: 'iShares Core MSCI World UCITS ETF'
+				}
+			]
+		}
+	];
+	it('takes ING prices when Onvista refuses the snapshot', async () => {
+		const calls = mockFetch([SEARCH, [/snapshot/, '', 429], ING]);
+		const r = await fetchSecurity('IE00B4L5Y983', settings);
+		expect(r.ok).toBe(true);
+		if (!r.ok) return;
+		expect(r.data).toMatchObject({
+			name: 'iShares Core MSCI World UCITS ETF',
+			isin: 'IE00B4L5Y983',
+			currency: 'EUR',
+			classification: 'etf',
+			source: 'ing'
+		});
+		expect(r.data.prices).toEqual([
+			{ date: '2024-01-15', close: 80.5 },
+			{ date: '2024-01-17', close: 81 }
+		]);
+		expect(calls.some((c) => c.startsWith('http://localhost/proxy/ing/'))).toBe(true);
+	});
+	it('finds the ISIN for a WKN through the Onvista search', async () => {
+		mockFetch([SEARCH, [/snapshot/, '', 429], ING]);
+		const r = await fetchSecurity('A0RPWH', settings);
+		expect(r.ok && r.data.source).toBe('ing');
+		expect(r.ok && r.data.wkn).toBe('A0RPWH');
+	});
+	it('still gets prices for an ISIN when the Onvista search fails too', async () => {
+		mockFetch([[/onvista/, '', 429], ING]);
+		const r = await fetchSecurity('IE00B4L5Y983', settings);
+		expect(r.ok).toBe(true);
+		if (r.ok) expect(r.data).toMatchObject({ source: 'ing', classification: null });
+	});
+	it('reports an empty ING answer', async () => {
+		mockFetch([
+			[/onvista/, '', 429],
+			[/proxy\/ing/, { instruments: [{ keys: [], data: [] }] }]
+		]);
+		const r = await fetchSecurity('IE00B4L5Y983', settings);
+		expect(r.ok).toBe(false);
+		if (!r.ok) expect(r.error).toContain('ING has no prices for IE00B4L5Y983');
 	});
 });
 

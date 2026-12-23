@@ -12,19 +12,20 @@ import type { InstrumentData, InstrumentInfo } from './types.ts';
 export const ONVISTA_BASE = 'https://api.onvista.de/api/v1';
 
 /**
- * Onvista answers bursts with HTTP 429 and then blocks the client for minutes,
+ * Onvista answers bursts with HTTP 429 and then blocks the client for minutes
+ * (since December 2026 it refuses snapshot and history requests altogether),
  * so every Onvista request (refresh, import, crisis data) goes through one
  * queue: one request at a time, a minimum gap between them, and on 429 a
  * pause with increasing waits before the same request is tried again. When
  * Onvista still refuses, further requests fail at once during a cooldown
  * instead of each waiting through the backoff again.
  */
-export const pacing = { minIntervalMs: 400, backoffMs: [5_000, 15_000, 45_000], cooldownMs: 120_000 };
+export const pacing = { minIntervalMs: 400, backoffMs: [3_000], cooldownMs: 600_000 };
 
 /** Onvista kept answering 429 after all retries. */
 export class RateLimitError extends HttpError {
 	constructor() {
-		super('Onvista is limiting requests (HTTP 429, too many in a short time). Try again in a few minutes.', 429);
+		super('Onvista is refusing requests (HTTP 429). Try again later.', 429);
 		this.name = 'RateLimitError';
 	}
 }

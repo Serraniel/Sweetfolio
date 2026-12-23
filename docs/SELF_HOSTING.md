@@ -40,6 +40,8 @@ Mount a `config.json` to `/usr/share/nginx/html/config.json`:
 
 Serve over HTTPS (clipboard, Web Share and the File System Access API require a secure context). The image sends security headers including a Content-Security-Policy that allows outbound `https:` connections, because price data, ECB rates, Parqet and an optional user-configured CORS proxy are called directly from the browser.
 
+The image also forwards `/proxy/ing/api/v1/charts/shm/` to ING's chart data (GET only, nothing identifying is forwarded), because that price source sends no CORS headers. The container needs outbound HTTPS and DNS for it; the DNS servers are taken from `/etc/resolv.conf` at startup and written to `/tmp`, so a read-only root filesystem needs a writable `/tmp` (as in the compose file). A reverse proxy in front must pass `/proxy/` through to the container.
+
 Health check endpoint: `/healthz`.
 
 ## Building yourself
