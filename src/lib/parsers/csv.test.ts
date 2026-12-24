@@ -69,6 +69,8 @@ describe('AM-4 identifiers', () => {
 		expect(detectIdentifier('ie00b4l5y983')).toBe('isin');
 		expect(detectIdentifier('A0RPWH')).toBe('wkn');
 		expect(detectIdentifier('BTC')).toBe('ticker');
+		for (const v of ['VGWL.DE', 'BRK-B', '^GDAXI', 'BTC-EUR', 'EURUSD=X']) expect(detectIdentifier(v)).toBe('symbol');
+		for (const v of ['a/b', 'VGWL.', '..', '^']) expect(detectIdentifier(v)).toBeNull();
 		expect(detectIdentifier('!')).toBeNull();
 	});
 	it('extracts identifiers from filenames (AM-3b)', () => {

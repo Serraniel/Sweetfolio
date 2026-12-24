@@ -207,7 +207,7 @@
 					<Toggle
 						checked={s.autoRefreshAssets}
 						label="Refresh prices on startup"
-						description="Update assets with ISIN/WKN that are older than 24 hours."
+						description="Update assets with ISIN, WKN or symbol that are older than 24 hours."
 						onchange={(v) => app.updateSettings({ autoRefreshAssets: v })}
 					/>
 					<Toggle

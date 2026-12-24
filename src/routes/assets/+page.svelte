@@ -4,7 +4,8 @@
 	import { newAsset } from '#lib/domain/factories.ts';
 	import { computeAssetHealth, type AssetHealth } from '#lib/core/data-quality.ts';
 	import { detectIdentifier } from '#lib/parsers/identifiers.ts';
-	import { fetchAny } from '#lib/fetchers/market-data.ts';
+	import { fetchAny, isRefreshable } from '#lib/fetchers/market-data.ts';
+	import { SOURCE_LABELS, type SourceId, type TickerKind } from '#lib/fetchers/sources.ts';
 	import type { InstrumentData } from '#lib/fetchers/types.ts';
 	import { encodeAssetList, shareUrl } from '#lib/sharing/codec.ts';
 	import { app } from '#lib/state/app.svelte.ts';
@@ -19,6 +20,8 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import LookupSources from '#lib/components/LookupSources.svelte';
+	import Segmented from '#lib/ui/Segmented.svelte';
 	import FileDrop from '#lib/components/FileDrop.svelte';
 	import FormatDialog from '#lib/components/FormatDialog.svelte';
 	import ShareButton from '#lib/components/ShareButton.svelte';
@@ -30,19 +33,29 @@
 	let found = $state<InstrumentData | null>(null);
 	let draft = $state({ name: '', currency: 'EUR', classification: 'unknown' as AssetClassification });
 	const idType = $derived(detectIdentifier(lookup));
+	let kind = $state<TickerKind>('security');
 	const idHint = $derived(
 		!lookup.trim()
-			? 'ISIN, WKN or crypto ticker (e.g. IE00B4L5Y983, A0RPWH, BTC)'
+			? 'ISIN, WKN or symbol (e.g. IE00B4L5Y983, A0RPWH, VGWL.DE, BTC)'
 			: idType === 'isin'
 				? 'Valid ISIN'
 				: idType === 'wkn'
 					? 'Valid WKN'
 					: idType === 'ticker'
-						? 'Crypto ticker'
-						: 'Not a valid identifier'
+						? kind === 'crypto'
+							? 'Crypto ticker'
+							: 'Stock or ETF symbol'
+						: idType === 'symbol'
+							? 'Symbol'
+							: 'Not a valid identifier'
 	);
 	const existingMatch = $derived(
-		found ? app.assets.find((a) => (found?.isin && a.isin === found.isin) || (found?.wkn && a.wkn === found.wkn)) : null
+		found
+			? app.assets.find(
+					(a) =>
+						(found?.isin && a.isin === found.isin) || (found?.wkn && a.wkn === found.wkn) || (found?.symbol && a.symbol === found.symbol)
+				)
+			: null
 	);
 
 	async function doLookup(e?: Event) {
@@ -51,7 +64,7 @@
 		fetching = true;
 		lookupError = null;
 		found = null;
-		const outcome = await fetchAny(lookup, app.settings);
+		const outcome = await fetchAny(lookup, app.settings, { kind });
 		fetching = false;
 		if (!outcome.ok) {
 			lookupError = outcome.error;
@@ -72,6 +85,7 @@
 			name: draft.name.trim() || id,
 			isin: found.isin ?? (idType === 'isin' ? id : null),
 			wkn: found.wkn ?? (idType === 'wkn' ? id : null),
+			symbol: found.symbol ?? null,
 			currency: draft.currency,
 			classification: draft.classification,
 			prices: found.prices,
@@ -130,7 +144,11 @@
 		const list = app.assets.filter(
 			(a) =>
 				(filter === 'all' || a.classification === filter) &&
-				(!q || a.name.toLowerCase().includes(q) || a.isin?.toLowerCase().includes(q) || a.wkn?.toLowerCase().includes(q))
+				(!q ||
+					a.name.toLowerCase().includes(q) ||
+					a.isin?.toLowerCase().includes(q) ||
+					a.wkn?.toLowerCase().includes(q) ||
+					a.symbol?.toLowerCase().includes(q))
 		);
 		const by: Record<typeof sort, (a: Asset, b: Asset) => number> = {
 			name: (a, b) => a.name.localeCompare(b.name),
@@ -163,8 +181,8 @@
 
 <PageHeader title="Assets" subtitle="Price histories for securities, funds and crypto.">
 	{#snippet actions()}
-		{#if app.assets.some((a) => a.isin || a.wkn)}
-			<Button icon="refresh" loading={jobs.refreshing} onclick={() => jobs.refreshAssets(app.assets.filter((a) => a.isin || a.wkn))}>
+		{#if app.assets.some(isRefreshable)}
+			<Button icon="refresh" loading={jobs.refreshing} onclick={() => jobs.refreshAssets(app.assets.filter(isRefreshable))}>
 				Refresh all
 			</Button>
 		{/if}
@@ -179,7 +197,7 @@
 					<input
 						class="input"
 						bind:value={lookup}
-						placeholder="ISIN, WKN or ticker"
+						placeholder="ISIN, WKN or symbol"
 						aria-label="Identifier"
 						aria-describedby="lookup-hint"
 						autocapitalize="characters"
@@ -190,6 +208,20 @@
 					<Button type="submit" variant="primary" icon="search" loading={fetching} disabled={!idType}>Fetch</Button>
 				</div>
 				<p id="lookup-hint" class="hint" class:pos={!!idType}>{idHint}</p>
+				{#if idType === 'ticker'}
+					<div>
+						<Segmented
+							bind:value={kind}
+							size="sm"
+							label="What the symbol is"
+							options={[
+								{ value: 'security', label: 'Stock / ETF' },
+								{ value: 'crypto', label: 'Crypto' }
+							]}
+						/>
+					</div>
+				{/if}
+				<LookupSources type={idType} {kind} />
 				{#if lookupError}<p class="error-text">{lookupError}</p>{/if}
 			</form>
 			{#if found}
@@ -197,7 +229,8 @@
 					<div class="row" style="--gap: 6px">
 						<Badge tone="accent">{found.prices.length} prices</Badge>
 						<Badge>{fmt.date(found.prices[0]?.date)} – {fmt.date(found.prices.at(-1)?.date)}</Badge>
-						<Badge>via {found.source}</Badge>
+						<Badge>via {SOURCE_LABELS[found.source as SourceId] ?? found.source}</Badge>
+						{#if found.symbol}<Badge><span class="mono">{found.symbol}</span></Badge>{/if}
 					</div>
 					{#if existingMatch}<p class="small warn">Already in your library as “{existingMatch.name}”.</p>{/if}
 					<div class="grid" style="--min: 150px">

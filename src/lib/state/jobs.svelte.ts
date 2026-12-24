@@ -4,15 +4,18 @@
  */
 import type { Asset, CurrencyRate } from '#lib/domain/types.ts';
 import { deriveCrossRate, mergeRates, neededEcbPairs } from '#lib/core/currency.ts';
-import { mergePrices, type PriceConflict } from '#lib/core/price-merge.ts';
+import { mergeFallbackPrices, mergePrices, type PriceConflict } from '#lib/core/price-merge.ts';
 import { mergeExposure } from '#lib/core/exposure.ts';
 import { fetchEurRate } from '#lib/fetchers/ecb.ts';
-import { fetchSecurity, onvista } from '#lib/fetchers/market-data.ts';
+import { fetchForAsset, isRefreshable, onvista } from '#lib/fetchers/market-data.ts';
 import { app } from './app.svelte.ts';
 import { notify } from './toasts.svelte.ts';
 import * as fmt from '#lib/format.ts';
 
 const STALE_MS = 24 * 60 * 60 * 1000;
+
+/** Assets in a row without prices from any source, while Onvista refuses requests, after which a refresh stops. */
+const MAX_REFUSED = 3;
 
 export interface AssetConflicts {
 	assetId: string;
@@ -26,7 +29,7 @@ class Jobs {
 	conflicts = $state.raw<AssetConflicts[]>([]);
 
 	isStale(a: Asset, now = Date.now()): boolean {
-		if (!a.isin && !a.wkn) return false;
+		if (!isRefreshable(a)) return false;
 		return !a.lastRefreshedAt || now - Date.parse(a.lastRefreshedAt) > STALE_MS;
 	}
 
@@ -39,13 +42,16 @@ class Jobs {
 		const errors: string[] = [];
 		const found: AssetConflicts[] = [];
 		let updated = 0;
+		let refusedInARow = 0;
 		try {
 			for (const [i, asset] of assets.entries()) {
 				notify.updateTask(id, { current: i + 1, detail: asset.name });
-				const outcome = await fetchSecurity(asset.isin ?? asset.wkn ?? '', app.settings);
-				if (!outcome.ok && outcome.rateLimited) {
-					// Every further request would be refused as well and only extend the block.
-					const left = assets.length - i;
+				const outcome = await fetchForAsset(asset, app.settings);
+				refusedInARow = !outcome.ok && outcome.rateLimited ? refusedInARow + 1 : 0;
+				if (refusedInARow >= MAX_REFUSED) {
+					// The fallbacks are down too, not just missing one asset: stop instead of repeating the error.
+					errors.splice(errors.length - (MAX_REFUSED - 1));
+					const left = assets.length - i + MAX_REFUSED - 1;
 					errors.push(
 						`Stopped: Onvista is refusing requests (HTTP 429) and no other source had prices. ${left} asset${left === 1 ? ' was' : 's were'} not updated; refresh again later.`
 					);
@@ -56,7 +62,8 @@ class Jobs {
 					continue;
 				}
 				const latest = app.assetById.get(asset.id) ?? asset;
-				const merge = mergePrices(latest.prices, outcome.data.prices);
+				const primary = outcome.data.source === 'onvista' || outcome.data.source === 'alphavantage';
+				const merge = (primary ? mergePrices : mergeFallbackPrices)(latest.prices, outcome.data.prices);
 				if (merge.conflicts.length) found.push({ assetId: asset.id, assetName: asset.name, conflicts: merge.conflicts });
 				const cls =
 					latest.classification === 'unknown' && outcome.data.classification ? outcome.data.classification : latest.classification;

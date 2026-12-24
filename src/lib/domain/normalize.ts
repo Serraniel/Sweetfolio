@@ -65,6 +65,7 @@ export function normalizeAsset(raw: unknown): Asset {
 		name: str(a.name, 'Unnamed asset'),
 		isin: strOrNull(a.isin)?.toUpperCase() ?? null,
 		wkn: strOrNull(a.wkn)?.toUpperCase() ?? null,
+		...(strOrNull(a.symbol) ? { symbol: str(a.symbol).toUpperCase() } : {}),
 		currency: str(a.currency, 'EUR').toUpperCase() || 'EUR',
 		classification: ASSET_CLASSIFICATIONS.includes(cls) ? cls : 'unknown',
 		prices,

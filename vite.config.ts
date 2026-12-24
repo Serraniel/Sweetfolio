@@ -1,6 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-static';
 import { defineConfig } from 'vitest/config';
+import type { ProxyOptions } from 'vite';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -16,13 +17,22 @@ function gitTagVersion(): string | undefined {
 
 const appVersion = (process.env.APP_VERSION || gitTagVersion() || pkg.version).replace(/^v/, '');
 
-/** Same-origin proxy for ING chart data (no CORS); nginx.conf does the same in the image. */
+/** Same-origin proxies for price sources without CORS; nginx.conf does the same in the image. */
+const priceProxy = (name: string, host: string): ProxyOptions => ({
+	target: `https://${host}`,
+	changeOrigin: true,
+	headers: { 'User-Agent': 'Sweetfolio' },
+	rewrite: (path) => path.replace(`/proxy/${name}`, ''),
+	configure: (server) =>
+		server.on('proxyReq', (req) => {
+			for (const h of ['cookie', 'referer', 'origin', 'authorization']) req.removeHeader(h);
+		})
+});
 const proxy = {
-	'/proxy/ing/api/v1/charts/shm/': {
-		target: 'https://component-api.wertpapiere.ing.de',
-		changeOrigin: true,
-		rewrite: (path: string) => path.replace(/^\/proxy\/ing/, '')
-	}
+	'/proxy/ing/api/v1/charts/shm/': priceProxy('ing', 'component-api.wertpapiere.ing.de'),
+	'/proxy/justetf/api/etfs/': priceProxy('justetf', 'www.justetf.com'),
+	'/proxy/yahoo/v1/finance/search': priceProxy('yahoo', 'query1.finance.yahoo.com'),
+	'/proxy/yahoo/v8/finance/chart/': priceProxy('yahoo', 'query1.finance.yahoo.com')
 };
 
 export default defineConfig({

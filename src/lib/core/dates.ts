@@ -89,6 +89,18 @@ export function instantToBerlinDate(ms: number): ISODate {
 	return berlinFormatter.format(new Date(ms));
 }
 
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Calendar date of an instant in an IANA timezone. */
+export function instantToZonedDate(ms: number, timeZone: string): ISODate {
+	let f = zoneFormatters.get(timeZone);
+	if (!f) {
+		f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+		zoneFormatters.set(timeZone, f);
+	}
+	return f.format(new Date(ms));
+}
+
 /** Calendar date of an instant in UTC. */
 export function instantToUTCDate(ms: number): ISODate {
 	return new Date(ms).toISOString().slice(0, 10);
