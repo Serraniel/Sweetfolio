@@ -20,7 +20,7 @@ src/
       price-merge, data-quality
     parsers/           CSV tokenizer, locale-aware dates/numbers, identifiers, price CSV,
                        transaction CSV (Parqet/brokers), Portfolio Performance XML
-    fetchers/          Onvista, CoinGecko, Alpha Vantage, ECB, source orchestration (fetch + timeout)
+    fetchers/          Onvista, ING, justETF, Yahoo, CoinGecko, Alpha Vantage, ECB, source orchestration (fetch + timeout)
     integrations/      Parqet Connect (OAuth PKCE, client, mapper)
     storage/           IndexedDB schema/upgrades (v5) and typed repository
     io/                backup format + migrations, conflict detection, external import mapping,

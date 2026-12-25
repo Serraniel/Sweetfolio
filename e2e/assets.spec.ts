@@ -68,3 +68,46 @@ test('CP-1 compare two assets', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Financial metrics' })).toBeVisible();
 	await expect(page.locator('td.best').first()).toBeVisible();
 });
+
+test('AM-7/SC-7 looks up a symbol and explains the sources', async ({ page }) => {
+	await page.route(/\/proxy\/yahoo\/v8\/finance\/chart\/VGWL\.DE/, (route) =>
+		route.fulfill({
+			json: {
+				chart: {
+					result: [
+						{
+							meta: {
+								currency: 'EUR',
+								symbol: 'VGWL.DE',
+								longName: 'Vanguard FTSE All-World',
+								instrumentType: 'ETF',
+								exchangeTimezoneName: 'Europe/Berlin'
+							},
+							timestamp: [1705305600, 1705392000],
+							indicators: { quote: [{ close: [110, 111] }] }
+						}
+					]
+				}
+			}
+		})
+	);
+	await page.goto('/assets');
+	const input = page.getByLabel('Identifier');
+	await input.fill('IE00B4L5Y983');
+	await expect(page.getByText('Sources: Onvista → ING → justETF → Yahoo Finance')).toBeVisible();
+	await page.getByText('Which sources are used?').click();
+	await expect(page.getByText('Translated into an ISIN')).toBeVisible();
+	await input.fill('SAP');
+	await page.getByRole('radio', { name: 'Crypto' }).click();
+	await expect(page.getByText('Sources: Onvista → Yahoo Finance')).toBeVisible();
+	await input.fill('VGWL.DE');
+	await page.getByRole('button', { name: 'Fetch' }).click();
+	await expect(page.getByText('via Yahoo Finance')).toBeVisible();
+	await page.getByRole('button', { name: 'Add asset' }).click();
+	await page
+		.getByRole('link', { name: /Vanguard FTSE All-World/ })
+		.first()
+		.click();
+	await expect(page.getByText('Symbol VGWL.DE')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+});
