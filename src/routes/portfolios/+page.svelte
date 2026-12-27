@@ -76,8 +76,8 @@
 	{/if}
 	<div class="grid" style="--min: 290px">
 		{#each list as p (p.id)}
-			{@const tv = p.mode !== 'model' ? trackedView(p) : null}
-			<article class="pf-card" class:sel={selected.includes(p.id)}>
+			{const tv = $derived(p.mode !== 'model' ? trackedView(p) : null)}
+			<article class={['pf-card', { sel: selected.includes(p.id) }]}>
 				<a class="body" href="/portfolios/{app.portfolioSlug(p.id)}">
 					<div class="spread">
 						<h2 class="truncate">{p.name}</h2>
@@ -123,8 +123,7 @@
 					</label>
 					<span class="spacer"></span>
 					<button
-						class="icon-btn"
-						class:on={app.isBenchmark('portfolio', p.id)}
+						class={['icon-btn', { on: app.isBenchmark('portfolio', p.id) }]}
 						title="Benchmark"
 						aria-label="Use {p.name} as benchmark"
 						aria-pressed={app.isBenchmark('portfolio', p.id)}

@@ -91,7 +91,7 @@
 		</thead>
 		<tbody>
 			{#each shown as r (r.crisis.id)}
-				<tr class:excluded={!r.included} class:selected={selected === r.crisis.id}>
+				<tr class={{ excluded: !r.included, selected: selected === r.crisis.id }}>
 					<th scope="row" class="crisis">
 						<button
 							class="name"

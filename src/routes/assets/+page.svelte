@@ -207,7 +207,7 @@
 					/>
 					<Button type="submit" variant="primary" icon="search" loading={fetching} disabled={!idType}>Fetch</Button>
 				</div>
-				<p id="lookup-hint" class="hint" class:pos={!!idType}>{idHint}</p>
+				<p id="lookup-hint" class={['hint', { pos: !!idType }]}>{idHint}</p>
 				{#if idType === 'ticker'}
 					<div>
 						<Segmented
@@ -305,8 +305,8 @@
 			{/if}
 			<ul class="asset-list">
 				{#each rows as a (a.id)}
-					{@const h = health(a)}
-					<li class:sel={selected.includes(a.id)}>
+					{const h = $derived(health(a))}
+					<li class={{ sel: selected.includes(a.id) }}>
 						<input type="checkbox" checked={selected.includes(a.id)} onchange={() => toggle(a.id)} aria-label="Select {a.name}" />
 						<a class="main" href="/assets/{app.assetSlug(a.id)}">
 							<span class="name truncate">{a.name}</span>
@@ -327,8 +327,7 @@
 									<Icon name="alert" size={16} />
 								</span>{/if}
 							<button
-								class="icon-btn"
-								class:on={app.isBenchmark('asset', a.id)}
+								class={['icon-btn', { on: app.isBenchmark('asset', a.id) }]}
 								aria-pressed={app.isBenchmark('asset', a.id)}
 								title="Benchmark"
 								aria-label="Use {a.name} as benchmark"

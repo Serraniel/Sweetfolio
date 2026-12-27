@@ -48,7 +48,7 @@
 	{:else if kind === 'sunburst'}
 		<svg viewBox="0 0 200 200" class="sun" role="img" aria-label="Strategy sunburst">
 			{#each nodes as n (n.id)}
-				{@const ring = 92 / depth}
+				{const ring = $derived(92 / depth)}
 				<path
 					d={arc(n.start, n.end, 8 + (n.depth - 1) * ring, 8 + n.depth * ring - 1)}
 					fill={colors.get(n.id)}

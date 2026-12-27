@@ -175,9 +175,9 @@
 				<table class="table">
 					<tbody>
 						{#each result.preview as row, r (r)}
-							<tr class:header={r === 0 && result.format.hasHeader}>
+							<tr class={{ header: r === 0 && result.format.hasHeader }}>
 								{#each Array.from({ length: columns }) as _, c (c)}
-									<td class:date={c === result.format.dateColumn} class:close={c === result.format.closeColumn}>{row[c] ?? ''}</td>
+									<td class={{ date: c === result.format.dateColumn, close: c === result.format.closeColumn }}>{row[c] ?? ''}</td>
 								{/each}
 							</tr>
 						{/each}
