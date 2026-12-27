@@ -249,7 +249,7 @@
 								onchange={() => app.updateSettings({ alphaVantageApiKey: avKey.trim() })}
 							/><Button size="sm" onclick={testAv} disabled={!avKey.trim()}>Test</Button>
 						</div>
-						{#if avTest}<p class="small" class:pos={avTest.ok} class:neg={!avTest.ok}>{avTest.msg}</p>{/if}
+						{#if avTest}<p class={['small', { pos: avTest.ok, neg: !avTest.ok }]}>{avTest.msg}</p>{/if}
 						<p class="hint">Optional fallback. Free keys at alphavantage.co.</p>
 					</div>
 					<div>
@@ -263,7 +263,7 @@
 								onchange={() => app.updateSettings({ corsProxyUrl: proxy.trim() })}
 							/><Button size="sm" onclick={testProxy} disabled={!proxy.trim()}>Test</Button>
 						</div>
-						{#if proxyTest}<p class="small" class:pos={proxyTest.ok} class:neg={!proxyTest.ok}>{proxyTest.msg}</p>{/if}
+						{#if proxyTest}<p class={['small', { pos: proxyTest.ok, neg: !proxyTest.ok }]}>{proxyTest.msg}</p>{/if}
 						<p class="hint">
 							Only needed for the CoinGecko crypto fallback. Use a proxy you trust; <code>{'{url}'}</code> placeholders are supported.
 						</p>
@@ -356,7 +356,7 @@
 				</p>
 				<ul class="pairs">
 					{#each PROXY_INDICES as def (def.key)}
-						{@const d = crisis.indices.get(def.key)}
+						{const d = $derived(crisis.indices.get(def.key))}
 						<li>
 							<span class="strong">{def.label}</span>
 							<span class="xs muted">

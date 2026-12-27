@@ -52,8 +52,7 @@
 					{#each CRISIS_TYPES as t (t)}
 						<td class="right">
 							<input
-								class="input num"
-								class:changed={changed(t, k)}
+								class={['input num', { changed: changed(t, k) }]}
 								inputmode="decimal"
 								value={pct(a.change[t][k])}
 								aria-label="{KIND_LABELS[k]} in {CRISIS_TYPE_SHORT[t]}, change in percent"

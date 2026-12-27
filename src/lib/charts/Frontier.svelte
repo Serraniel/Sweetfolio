@@ -479,7 +479,7 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<canvas
 		bind:this={canvas}
-		class:select-mode={selectMode}
+		class={{ 'select-mode': selectMode }}
 		style="height: {height}px"
 		aria-hidden="true"
 		onpointerdown={startDrag}

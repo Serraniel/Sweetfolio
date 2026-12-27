@@ -71,7 +71,7 @@
 		<button type="button" class="btn-add" disabled={!adding} onclick={add}><Icon name="plus" size={16} />Add</button>
 	</div>
 	<div class="spread total small">
-		<span>Total <b class="num" class:neg={Math.abs(total - 1) > 0.0001 && allocations.length > 0}>{fmt.pct(total, 1)}</b></span>
+		<span>Total <b class={['num', { neg: Math.abs(total - 1) > 0.0001 && allocations.length > 0 }]}>{fmt.pct(total, 1)}</b></span>
 		<span class="row" style="--gap: 12px">
 			<button type="button" class="link" onclick={equal} disabled={!allocations.length}>Equal weights</button>
 			<button type="button" class="link" onclick={normalize} disabled={!allocations.length}>Normalize to 100 %</button>

@@ -242,7 +242,7 @@
 								</tr>{/each}
 						</tbody>
 						<tfoot>
-							<tr><td>Total</td><td class="right num" class:neg={Math.abs(flatTotal - 1) > 1e-6}>{fmt.pct(flatTotal, 2)}</td></tr>
+							<tr><td>Total</td><td class={['right num', { neg: Math.abs(flatTotal - 1) > 1e-6 }]}>{fmt.pct(flatTotal, 2)}</td></tr>
 						</tfoot>
 					</table>
 				{:else}<p class="small muted">No assets in the tree yet.</p>{/if}

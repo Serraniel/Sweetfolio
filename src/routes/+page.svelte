@@ -96,7 +96,7 @@
 		<Card title="Getting started">
 			<ol class="steps">
 				{#each steps as s, i (s.title)}
-					<li class:done={s.done}>
+					<li class={{ done: s.done }}>
 						<span class="badge">
 							{#if s.done}<Icon name="check" size={14} />{:else}{i + 1}{/if}
 						</span>
@@ -142,7 +142,7 @@
 			{/snippet}
 			<div class="bench-stats">
 				{#each [['1y', '1Y'], ['5y', '5Y'], ['all', 'All']] as const as [k, l] (k)}
-					{@const m = benchmarkMetrics.value?.[k]}
+					{const m = $derived(benchmarkMetrics.value?.[k])}
 					<Stat label="Return p.a. {l}" value={fmt.pct(m?.annualizedReturn)} tone={fmt.signClass(m?.annualizedReturn)} />
 				{/each}
 				<Stat label="Volatility" value={fmt.pct(benchmarkMetrics.value?.all?.volatility)} />

@@ -271,7 +271,9 @@
 				<label class="label" for="mc-count">Number of portfolios</label>
 				<input id="mc-count" class="input num" type="number" min="100" step="1000" bind:value={sim.count} />
 				<div class="row presets">
-					{#each PRESETS as p (p)}<button class:active={sim.count === p} onclick={() => (sim.count = p)}>{fmt.compact(p)}</button>{/each}
+					{#each PRESETS as p (p)}<button class={{ active: sim.count === p }} onclick={() => (sim.count = p)}>
+							{fmt.compact(p)}
+						</button>{/each}
 				</div>
 				{#if countError}
 					<p class="error-text">{countError}</p>
@@ -458,8 +460,8 @@
 					</p>
 					<ul class="weights">
 						{#each resultAssets as a, i (result.assetIds[i])}
-							{@const w = inspected.weights[result.assetIds[i]!] ?? 0}
-							<li class:zero={w === 0}>
+							{const w = $derived(inspected.weights[result.assetIds[i]!] ?? 0)}
+							<li class={{ zero: w === 0 }}>
 								<span class="truncate small">{a?.name ?? 'Deleted asset'}</span>
 								<span class="bar"><span style="width: {w * 100}%; background: {colorAt(i)}"></span></span>
 								<span class="num small">{fmt.pct(w, 1)}</span>

@@ -181,7 +181,7 @@
 					Rebalanced {portfolio.rebalance}
 				</Badge>{/if}
 			{#if isBench}<Badge tone="warning">Benchmark</Badge>{/if}
-			{#if portfolio.sourceStrategyId}{@const s = app.strategies.find((x) => x.id === portfolio.sourceStrategyId)}{#if s}<a
+			{#if portfolio.sourceStrategyId}{const s = $derived(app.strategies.find((x) => x.id === portfolio.sourceStrategyId))}{#if s}<a
 						href="/strategies/{app.strategySlug(s.id)}"
 					>
 						<Badge>From {s.name}</Badge>
@@ -300,7 +300,7 @@
 							</thead>
 							<tbody>
 								{#each constituents as c, i (c.asset!.id)}
-									{@const m = constituentMetrics.value?.[i]}
+									{const m = $derived(constituentMetrics.value?.[i])}
 									<tr>
 										<td><a href="/assets/{app.assetSlug(c.asset!.id)}">{c.asset!.name}</a></td>
 										<td class="right num">{fmt.pct(c.alloc.weight, 1)}</td>
@@ -326,8 +326,8 @@
 			{/if}
 		</div>
 	{:else if tab === 'holdings' && tracked}
-		{@const s = tracked.summary}
-		{@const cur = portfolio.cashCurrency}
+		{const s = $derived(tracked.summary)}
+		{const cur = $derived(portfolio.cashCurrency)}
 		<div class="stack" style="--gap: 20px">
 			{#if tracked.unconverted}<p class="notice small">
 					{tracked.unconverted} transaction(s) are in a currency without exchange rates and are counted unconverted.
@@ -492,7 +492,7 @@
 			{:else}
 				<ul class="tx-list">
 					{#each txs as t (t.id)}
-						{@const total = txTotal(t)}
+						{const total = $derived(txTotal(t))}
 						<li>
 							<div class="tx-main">
 								<span class="tx-type {t.type}">{TYPE_LABEL[t.type]}</span>

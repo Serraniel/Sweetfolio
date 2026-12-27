@@ -57,7 +57,7 @@
 {:else}
 	<div class="grid" style="--min: 280px">
 		{#each app.strategies as s (s.id)}
-			{@const flat = flattenStrategy(s.root)}
+			{const flat = $derived(flattenStrategy(s.root))}
 			<article class="card">
 				<a href="/strategies/{app.strategySlug(s.id)}" class="body">
 					<h2 class="truncate">{s.name}</h2>

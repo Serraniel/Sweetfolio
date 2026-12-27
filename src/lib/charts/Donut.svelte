@@ -55,7 +55,7 @@
 	</svg>
 	<ul class="legend">
 		{#each items as it, i (i)}
-			<li class:dim={hover !== null && hover !== i} onpointerenter={() => (hover = i)} onpointerleave={() => (hover = null)}>
+			<li class={{ dim: hover !== null && hover !== i }} onpointerenter={() => (hover = i)} onpointerleave={() => (hover = null)}>
 				<i style="background: {colors[i]}"></i>
 				{#if it.href}<a class="truncate" href={it.href}>{it.label}</a>{:else}<span class="truncate">{it.label}</span>{/if}
 				<span class="num muted">{fmt.pct(arcs[i]?.share ?? 0, 1)}</span>

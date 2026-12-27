@@ -42,7 +42,7 @@
 
 <a class="skip" href="#main">Skip to content</a>
 
-<div class="shell" class:collapsed>
+<div class={['shell', { collapsed }]}>
 	<aside class="sidebar" aria-label="Main navigation">
 		<div class="brand">
 			<a href="/" class="logo" aria-label="Sweetfolio home">
@@ -64,8 +64,7 @@
 					<li>
 						<a
 							href={item.href}
-							class="nav-link"
-							class:active={isActive(path, item.href) && !(item.children ?? []).some((c) => isActive(path, c.href))}
+							class={['nav-link', { active: isActive(path, item.href) && !(item.children ?? []).some((c) => isActive(path, c.href)) }]}
 							aria-current={isActive(path, item.href) ? 'page' : undefined}
 							title={collapsed ? item.label : undefined}
 						>
@@ -78,8 +77,7 @@
 									<li>
 										<a
 											href={c.href}
-											class="nav-link child"
-											class:active={isActive(path, c.href)}
+											class={['nav-link child', { active: isActive(path, c.href) }]}
 											aria-current={isActive(path, c.href) ? 'page' : undefined}
 											title={collapsed ? c.label : undefined}
 										>
@@ -119,14 +117,13 @@
 
 	<nav class="tabbar" aria-label="Main navigation">
 		{#each tabs as t (t.href)}
-			<a href={t.href} class="tab" class:active={isActive(path, t.href)} aria-current={isActive(path, t.href) ? 'page' : undefined}>
+			<a href={t.href} class={['tab', { active: isActive(path, t.href) }]} aria-current={isActive(path, t.href) ? 'page' : undefined}>
 				<Icon name={t.icon} size={22} />
 				<span>{t.label}</span>
 			</a>
 		{/each}
 		<button
-			class="tab"
-			class:active={moreActive || moreOpen}
+			class={['tab', { active: moreActive || moreOpen }]}
 			onclick={() => (moreOpen = !moreOpen)}
 			aria-expanded={moreOpen}
 			aria-controls="more-sheet"
@@ -140,7 +137,7 @@
 		<button class="scrim" aria-label="Close menu" onclick={() => (moreOpen = false)}></button>
 		<div class="more-sheet" id="more-sheet" role="menu">
 			{#each moreItems as m (m.href)}
-				<a href={m.href} role="menuitem" class="more-item" class:active={isActive(path, m.href)}>
+				<a href={m.href} role="menuitem" class={['more-item', { active: isActive(path, m.href) }]}>
 					<Icon name={m.icon} />
 					{m.label}
 				</a>

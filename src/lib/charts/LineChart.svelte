@@ -259,8 +259,7 @@
 				{#if logAvailable}
 					<button
 						type="button"
-						class="log-toggle"
-						class:on={log}
+						class={['log-toggle', { on: log }]}
 						aria-pressed={log}
 						title="Logarithmic scale: equal percentage moves have equal height"
 						onclick={() => chartPrefs.setLog(!chartPrefs.log)}

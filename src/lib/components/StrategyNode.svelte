@@ -31,7 +31,7 @@
 </script>
 
 <div class="node" style="--depth: {depth}">
-	<div class="line" class:group={node.type === 'group'}>
+	<div class={['line', { group: node.type === 'group' }]}>
 		{#if node.type === 'group'}
 			<button
 				class="tgl"

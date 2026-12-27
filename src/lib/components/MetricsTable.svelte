@@ -78,8 +78,8 @@
 						{#if openInfo === row.key}<p class="xs muted explain">{row.info}</p>{/if}
 					</th>
 					{#each periods as p (p)}
-						{@const v = metrics?.[p]?.[row.key] as number | undefined}
-						{@const b = benchmark?.[p]?.[row.key] as number | undefined}
+						{const v = $derived(metrics?.[p]?.[row.key] as number | undefined)}
+						{const b = $derived(benchmark?.[p]?.[row.key] as number | undefined)}
 						<td class="right num {row.key === 'volatility' ? '' : fmt.signClass(v)}">
 							{#if loading && !metrics}<span class="skeleton"></span>{:else}{row.kind === 'pct' ? fmt.pct(v) : fmt.num(v)}{/if}
 							{#if benchmark && b !== undefined}<span
