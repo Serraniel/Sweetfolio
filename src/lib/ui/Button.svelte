@@ -30,15 +30,14 @@
 </script>
 
 {#if href}
-	<a {href} class="btn {variant} {size} {cls}" class:icon-only={iconOnly} aria-label={rest['aria-label']} title={rest.title}>
+	<a {href} class={['btn', variant, size, cls, { 'icon-only': iconOnly }]} aria-label={rest['aria-label']} title={rest.title}>
 		{#if icon}<Icon name={icon} size={size === 'sm' ? 16 : 18} />{/if}
 		{#if children}<span class="btn-label">{@render children()}</span>{/if}
 	</a>
 {:else}
 	<button
 		{type}
-		class="btn {variant} {size} {cls}"
-		class:icon-only={iconOnly}
+		class={['btn', variant, size, cls, { 'icon-only': iconOnly }]}
 		disabled={rest.disabled || loading}
 		aria-busy={loading}
 		{...rest}

@@ -240,12 +240,12 @@
 					</thead>
 					<tbody>
 						{#each ROWS as row (row.key)}
-							{@const b = best(row, metrics.value)}
+							{const b = $derived(best(row, metrics.value))}
 							<tr>
 								<th scope="row" class="metric">{row.label}</th>
 								{#each items as item, i (item.key)}
-									{@const v = metrics.value?.[i]?.[period]?.[row.key] as number | undefined}
-									<td class="right num {row.key === 'volatility' ? '' : fmt.signClass(v)}" class:best={b === i}>
+									{const v = $derived(metrics.value?.[i]?.[period]?.[row.key] as number | undefined)}
+									<td class={['right num', row.key === 'volatility' ? '' : fmt.signClass(v), { best: b === i }]}>
 										{row.kind === 'pct' ? fmt.pct(v) : fmt.num(v)}
 									</td>
 								{/each}

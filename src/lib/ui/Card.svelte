@@ -11,7 +11,7 @@
 	}: { title?: string; subtitle?: string; actions?: Snippet; children: Snippet; padded?: boolean; class?: string } = $props();
 </script>
 
-<section class="card {cls}" class:padded>
+<section class={['card', cls, { padded }]}>
 	{#if title || actions}
 		<header class="head">
 			<div class="titles">

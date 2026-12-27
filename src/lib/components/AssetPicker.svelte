@@ -37,7 +37,7 @@
 	<ul class="list">
 		{#each filtered as a (a.id)}
 			<li>
-				<label class:checked={selected.includes(a.id)}>
+				<label class={{ checked: selected.includes(a.id) }}>
 					<input type="checkbox" checked={selected.includes(a.id)} onchange={() => toggle(a.id)} />
 					<span class="truncate">{a.name}</span>
 					{#if warnings.get(a.id)}<span class="warn" title={warnings.get(a.id)}><Icon name="alert" size={14} /></span>{/if}

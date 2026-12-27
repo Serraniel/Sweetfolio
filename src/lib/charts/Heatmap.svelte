@@ -30,18 +30,20 @@
 			<thead>
 				<tr>
 					<th></th>
-					{#each matrix.ids as id, j (id)}<th scope="col" class:hl={active?.[1] === j} title={name(j)}><span>{name(j)}</span></th>{/each}
+					{#each matrix.ids as id, j (id)}<th scope="col" class={{ hl: active?.[1] === j }} title={name(j)}>
+							<span>{name(j)}</span>
+						</th>{/each}
 				</tr>
 			</thead>
 			<tbody>
 				{#each matrix.ids as id, i (id)}
 					<tr>
-						<th scope="row" class:hl={active?.[0] === i} title={name(i)}>{name(i)}</th>
+						<th scope="row" class={{ hl: active?.[0] === i }} title={name(i)}>{name(i)}</th>
 						{#each matrix.matrix[i]! as v, j (j)}
 							<td>
 								<button
 									style="background: {color(v)}"
-									class:strong={Math.abs(v) > 0.6}
+									class={{ strong: Math.abs(v) > 0.6 }}
 									aria-label="{name(i)} and {name(j)}: {fmt.num(v, 2)}"
 									onpointerenter={() => (active = [i, j])}
 									onfocus={() => (active = [i, j])}

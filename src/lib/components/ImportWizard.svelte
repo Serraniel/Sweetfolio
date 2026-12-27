@@ -183,7 +183,7 @@
 	<div class="stack">
 		<ol class="steps xs">
 			{#each ['File', 'Options', 'Review', 'Done'] as s, i (s)}
-				<li class:active={['file', 'options', 'review', 'done'].indexOf(step) >= i}>{s}</li>
+				<li class={{ active: ['file', 'options', 'review', 'done'].indexOf(step) >= i }}>{s}</li>
 			{/each}
 		</ol>
 		{#if error}<p class="error-text">{error}</p>{/if}
@@ -202,8 +202,8 @@
 				<p class="small">Backup <b>{fileName}</b>. Choose what to import:</p>
 				<div class="scopes">
 					{#each ALL_SCOPES as s (s)}
-						{@const n = s === 'settings' ? Object.keys(backupData?.settings ?? {}).length : (backupData?.[s]?.length ?? 0)}
-						<label class="scope" class:disabled={!n}>
+						{const n = $derived(s === 'settings' ? Object.keys(backupData?.settings ?? {}).length : (backupData?.[s]?.length ?? 0))}
+						<label class={['scope', { disabled: !n }]}>
 							<input
 								type="checkbox"
 								disabled={!n}
@@ -250,7 +250,7 @@
 				<Badge>{counts.unchanged} unchanged</Badge>
 			</div>
 			{#each activeScopes as s (s)}
-				{@const r = report[s]}
+				{const r = $derived(report[s])}
 				<section class="scope-review">
 					<div class="spread">
 						<h3>{SCOPE_LABELS[s]}</h3>
@@ -266,8 +266,8 @@
 								<li>
 									<span class="truncate small">{c.label}</span>
 									<div class="seg">
-										<button class:active={c.resolution === 'keep'} onclick={() => (c.resolution = 'keep')}>Keep</button>
-										<button class:active={c.resolution === 'replace'} onclick={() => (c.resolution = 'replace')}>Replace</button>
+										<button class={{ active: c.resolution === 'keep' }} onclick={() => (c.resolution = 'keep')}>Keep</button>
+										<button class={{ active: c.resolution === 'replace' }} onclick={() => (c.resolution = 'replace')}>Replace</button>
 									</div>
 								</li>
 							{/each}

@@ -13,8 +13,7 @@
 </script>
 
 <label
-	class="drop"
-	class:over
+	class={['drop', { over }]}
 	ondragover={(e) => {
 		e.preventDefault();
 		over = true;

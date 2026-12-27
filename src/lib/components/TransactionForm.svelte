@@ -115,7 +115,7 @@
 	<form id="tx-form" class="stack" style="--gap: 14px" onsubmit={save}>
 		<div class="types" role="radiogroup" aria-label="Transaction type">
 			{#each TRANSACTION_TYPES as t (t)}
-				<button type="button" role="radio" aria-checked={f.type === t} class:active={f.type === t} onclick={() => (f.type = t)}>
+				<button type="button" role="radio" aria-checked={f.type === t} class={{ active: f.type === t }} onclick={() => (f.type = t)}>
 					{TYPE_LABELS[t]}
 				</button>
 			{/each}
