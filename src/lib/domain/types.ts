@@ -66,6 +66,8 @@ export interface Asset {
 	name: string;
 	isin: string | null;
 	wkn: string | null;
+	/** Yahoo symbol, for assets looked up by symbol. */
+	symbol?: string | null;
 	currency: string;
 	classification: AssetClassification;
 	prices: PricePoint[];

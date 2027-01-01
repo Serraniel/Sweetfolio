@@ -10,6 +10,23 @@ export class HttpError extends Error {
 	}
 }
 
+/** Resolves after `ms`, or rejects when the signal aborts. */
+export function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
+	if (ms <= 0) return Promise.resolve();
+	return new Promise((resolve, reject) => {
+		const done = () => {
+			signal?.removeEventListener('abort', abort);
+			resolve();
+		};
+		const timer = setTimeout(done, ms);
+		const abort = () => {
+			clearTimeout(timer);
+			reject(signal!.reason);
+		};
+		signal?.addEventListener('abort', abort, { once: true });
+	});
+}
+
 export interface RequestOptions extends RequestInit {
 	timeoutMs?: number;
 }
@@ -41,6 +58,24 @@ export async function getJSON<T>(url: string, options?: RequestOptions): Promise
 
 export async function getText(url: string, options?: RequestOptions): Promise<string> {
 	return (await request(url, options)).text();
+}
+
+/**
+ * JSON through Sweetfolio's own same-origin proxy (nginx.conf, vite.config.ts).
+ * Plain static hosting has no proxy and answers with the app's HTML instead.
+ */
+export async function getProxiedJSON<T>(label: string, path: string, options?: RequestOptions): Promise<T> {
+	const origin = typeof location === 'undefined' ? 'http://localhost' : location.origin;
+	let body: string;
+	try {
+		body = await getText(origin + path, options);
+	} catch (err) {
+		// The request goes to Sweetfolio's own host; name the source instead.
+		if (err instanceof HttpError && err.status !== null) throw new HttpError(`${label} responded with ${err.status}.`, err.status);
+		throw err;
+	}
+	if (body.trimStart().startsWith('<')) throw new Error(`${label} is not available: this installation has no price proxy.`);
+	return JSON.parse(body) as T;
 }
 
 /** Prefix a URL with a user-configured CORS proxy (`https://proxy.example/` + url). */

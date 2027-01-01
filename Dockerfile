@@ -17,6 +17,7 @@ LABEL org.opencontainers.image.title="Sweetfolio" \
       org.opencontainers.image.source="https://github.com/Serraniel/Sweetfolio" \
       org.opencontainers.image.version="${APP_VERSION}"
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/proxy-common.conf /etc/nginx/sweetfolio-proxy.conf
 COPY --chmod=755 docker/40-sweetfolio-resolver.sh /docker-entrypoint.d/
 COPY --from=build /app/build /usr/share/nginx/html
 EXPOSE 8080

@@ -14,11 +14,12 @@
 	import { describeExposure, exposureOf, guessExposure } from '#lib/core/exposure.ts';
 	import { proxyChain } from '#lib/core/proxies.ts';
 	import { drawdownSeries, maxDrawdown } from '#lib/core/metrics.ts';
-	import { isValidISIN, isValidWKN } from '#lib/parsers/identifiers.ts';
+	import { isValidISIN, isValidSymbol, isValidWKN } from '#lib/parsers/identifiers.ts';
 	import { encodeAssetList, shareUrl } from '#lib/sharing/codec.ts';
 	import { exportPortfolioPerformanceQuotes } from '#lib/io/pp-export.ts';
 	import { saveText, safeFileName } from '#lib/io/download.ts';
 	import { app } from '#lib/state/app.svelte.ts';
+	import { isRefreshable } from '#lib/fetchers/market-data.ts';
 	import { jobs } from '#lib/state/jobs.svelte.ts';
 	import { crisis } from '#lib/state/crisis.svelte.ts';
 	import { asyncDerived } from '#lib/state/async.svelte.ts';
@@ -56,9 +57,20 @@
 
 	let editOpen = $state(false);
 	let reparseOpen = $state(false);
-	let form = $state({ name: '', isin: '', wkn: '', currency: 'EUR', classification: 'unknown' as (typeof ASSET_CLASSIFICATIONS)[number] });
+	let form = $state({
+		name: '',
+		isin: '',
+		wkn: '',
+		symbol: '',
+		currency: 'EUR',
+		classification: 'unknown' as (typeof ASSET_CLASSIFICATIONS)[number]
+	});
 	const isinError = $derived(form.isin && !isValidISIN(form.isin) ? 'ISIN must be 12 characters with a valid check digit.' : null);
 	const wknError = $derived(form.wkn && !isValidWKN(form.wkn) ? 'WKN must be 6 letters/digits.' : null);
+
+	const symbolError = $derived(
+		form.symbol && !isValidSymbol(form.symbol) && !/^[A-Z0-9]{1,12}$/i.test(form.symbol.trim()) ? 'Not a valid Yahoo symbol.' : null
+	);
 
 	function openEdit() {
 		if (!asset) return;
@@ -66,6 +78,7 @@
 			name: asset.name,
 			isin: asset.isin ?? '',
 			wkn: asset.wkn ?? '',
+			symbol: asset.symbol ?? '',
 			currency: asset.currency,
 			classification: asset.classification
 		};
@@ -73,13 +86,14 @@
 	}
 
 	async function saveEdit() {
-		if (!asset || isinError || wknError || !form.name.trim()) return;
+		if (!asset || isinError || wknError || symbolError || !form.name.trim()) return;
 		const id = asset.id;
 		await app.saveAsset({
 			...asset,
 			name: form.name.trim(),
 			isin: form.isin.trim().toUpperCase() || null,
 			wkn: form.wkn.trim().toUpperCase() || null,
+			symbol: form.symbol.trim().toUpperCase() || null,
 			currency: form.currency,
 			classification: form.classification,
 			updatedAt: new Date().toISOString()
@@ -137,7 +151,7 @@
 		if (!asset) return;
 		await app.saveAsset({ ...asset, exposure: null, updatedAt: new Date().toISOString() });
 		exposureOpen = false;
-		if (asset.isin || asset.wkn) void jobs.refreshAssets([asset]);
+		if (isRefreshable(asset)) void jobs.refreshAssets([asset]);
 	}
 
 	async function savePrices(p: PricePoint[]) {
@@ -172,12 +186,13 @@
 		{#snippet meta()}
 			<Badge tone="accent">{asset.classification.toUpperCase()}</Badge>
 			{#if asset.isin}<Badge><span class="mono">{asset.isin}</span></Badge>{/if}
+			{#if asset.symbol}<Badge>Symbol <span class="mono">{asset.symbol}</span></Badge>{/if}
 			{#if asset.wkn}<Badge>WKN <span class="mono">{asset.wkn}</span></Badge>{/if}
 			<Badge>{asset.currency}</Badge>
 			{#if isBench}<Badge tone="warning">Benchmark</Badge>{/if}
 		{/snippet}
 		{#snippet actions()}
-			{#if asset.isin || asset.wkn}<Button icon="refresh" size="sm" loading={jobs.refreshing} onclick={() => jobs.refreshAssets([asset])}>
+			{#if isRefreshable(asset)}<Button icon="refresh" size="sm" loading={jobs.refreshing} onclick={() => jobs.refreshAssets([asset])}>
 					Refresh
 				</Button>{/if}
 			<Button icon="star" size="sm" onclick={() => app.toggleBenchmark('asset', asset.id)}>
@@ -297,6 +312,18 @@
 				<input id="ea-wkn" class="input mono" bind:value={form.wkn} maxlength="6" aria-invalid={!!wknError} autocapitalize="characters" />
 				{#if wknError}<p class="error-text">{wknError}</p>{/if}
 			</div>
+			<div>
+				<label class="label" for="ea-symbol">Yahoo symbol</label>
+				<input
+					id="ea-symbol"
+					class="input mono"
+					placeholder="e.g. VGWL.DE"
+					bind:value={form.symbol}
+					aria-invalid={!!symbolError}
+					autocapitalize="characters"
+				/>
+				{#if symbolError}<p class="error-text">{symbolError}</p>{:else}<p class="hint">Used when the ISIN/WKN has no prices.</p>{/if}
+			</div>
 			<div class="grid" style="--min: 140px">
 				<div>
 					<label class="label" for="ea-cur">Currency</label>
@@ -314,7 +341,9 @@
 		</form>
 		{#snippet footer()}
 			<Button variant="ghost" onclick={() => (editOpen = false)}>Cancel</Button>
-			<Button variant="primary" type="submit" form="edit-asset" disabled={!!isinError || !!wknError || !form.name.trim()}>Save</Button>
+			<Button variant="primary" type="submit" form="edit-asset" disabled={!!isinError || !!wknError || !!symbolError || !form.name.trim()}>
+				Save
+			</Button>
 		{/snippet}
 	</Dialog>
 

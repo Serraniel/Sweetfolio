@@ -6,7 +6,7 @@ import type { AssetClassification, PricePoint } from '#lib/domain/types.ts';
 import { instantToBerlinDate } from '#lib/core/dates.ts';
 import { normalizeSeries } from '#lib/core/series.ts';
 import { exposureFromSnapshot, type ExposureSnapshot } from '#lib/core/exposure.ts';
-import { getJSON, HttpError, type RequestOptions } from './http.ts';
+import { getJSON, HttpError, sleep, type RequestOptions } from './http.ts';
 import type { InstrumentData, InstrumentInfo } from './types.ts';
 
 export const ONVISTA_BASE = 'https://api.onvista.de/api/v1';
@@ -32,33 +32,19 @@ export class RateLimitError extends HttpError {
 
 let queue: Promise<unknown> = Promise.resolve();
 let nextAt = 0;
-let blockedUntil = 0;
+/** Search is limited separately: it still answers while snapshot and history are refused. */
+type Endpoint = 'search' | 'data';
+const blockedUntil: Record<Endpoint, number> = { search: 0, data: 0 };
 
 /** Forget waits and cooldowns (tests). */
 export function resetPacing() {
 	nextAt = 0;
-	blockedUntil = 0;
+	blockedUntil.search = blockedUntil.data = 0;
 }
 
-function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
-	if (ms <= 0) return Promise.resolve();
-	return new Promise((resolve, reject) => {
-		const done = () => {
-			signal?.removeEventListener('abort', abort);
-			resolve();
-		};
-		const timer = setTimeout(done, ms);
-		const abort = () => {
-			clearTimeout(timer);
-			reject(signal!.reason);
-		};
-		signal?.addEventListener('abort', abort, { once: true });
-	});
-}
-
-async function paced<T>(url: string, opts?: RequestOptions): Promise<T> {
+async function paced<T>(endpoint: Endpoint, url: string, opts?: RequestOptions): Promise<T> {
 	for (let attempt = 0; ; attempt++) {
-		if (Date.now() < blockedUntil) throw new RateLimitError();
+		if (Date.now() < blockedUntil[endpoint]) throw new RateLimitError();
 		await sleep(nextAt - Date.now(), opts?.signal);
 		nextAt = Date.now() + pacing.minIntervalMs;
 		try {
@@ -67,7 +53,7 @@ async function paced<T>(url: string, opts?: RequestOptions): Promise<T> {
 			if (!(err instanceof HttpError) || err.status !== 429) throw err;
 			const wait = pacing.backoffMs[attempt];
 			if (wait === undefined) {
-				blockedUntil = Date.now() + pacing.cooldownMs;
+				blockedUntil[endpoint] = Date.now() + pacing.cooldownMs;
 				throw new RateLimitError();
 			}
 			nextAt = Date.now() + wait;
@@ -76,14 +62,15 @@ async function paced<T>(url: string, opts?: RequestOptions): Promise<T> {
 }
 
 /** Queued Onvista GET (see `pacing`). */
-function ovGet<T>(url: string, opts?: RequestOptions): Promise<T> {
-	const run = queue.then(() => paced<T>(url, opts));
+function ovGet<T>(url: string, opts?: RequestOptions, endpoint: Endpoint = 'data'): Promise<T> {
+	const run = queue.then(() => paced<T>(endpoint, url, opts));
 	queue = run.catch(() => undefined);
 	return run;
 }
 
 interface SearchHit {
 	entityType: string;
+	entitySubType?: string;
 	entityValue: string;
 	isin?: string;
 	name: string;
@@ -134,12 +121,18 @@ const CLASSIFICATIONS: Record<string, AssetClassification> = {
 	CRYPTO: 'crypto'
 };
 
-export function classificationFor(entityType: string): AssetClassification {
+/** Onvista lists ETFs as entity type FUND with the subtype ETF. */
+export function classificationFor(entityType: string, entitySubType?: string): AssetClassification {
+	if (entitySubType === 'ETF') return 'etf';
 	return CLASSIFICATIONS[entityType] ?? 'unknown';
 }
 
 export async function search(query: string, opts?: RequestOptions): Promise<SearchResponse> {
-	return ovGet<SearchResponse>(`${ONVISTA_BASE}/instruments/search/facet?perType=10&searchValue=${encodeURIComponent(query)}`, opts);
+	return ovGet<SearchResponse>(
+		`${ONVISTA_BASE}/instruments/search/facet?perType=10&searchValue=${encodeURIComponent(query)}`,
+		opts,
+		'search'
+	);
 }
 
 export async function findInstrument(query: string, opts?: RequestOptions): Promise<SearchHit | null> {
@@ -238,13 +231,15 @@ async function load(hit: SearchHit, opts?: RequestOptions, crypto = false): Prom
 		isin: snap.isin ?? hit.isin ?? null,
 		wkn: snap.wkn,
 		currency: snap.currency,
-		classification: crypto ? 'crypto' : classificationFor(hit.entityType),
+		classification: crypto ? 'crypto' : classificationFor(hit.entityType, hit.entitySubType),
 		exposure: snap.exposure,
 		source: 'onvista'
 	};
 }
 
 export async function fetchByIdentifier(query: string, opts?: RequestOptions): Promise<InstrumentData> {
+	// Without prices to expect, do not spend a search on it.
+	if (Date.now() < blockedUntil.data) throw new RateLimitError();
 	const hit = await findInstrument(query, opts);
 	if (!hit) throw new Error(`Onvista found no instrument for "${query}".`);
 	return load(hit, opts);
@@ -267,11 +262,17 @@ export async function lookupInfo(query: string, opts?: RequestOptions): Promise<
 			isin: snap.isin ?? hit.isin ?? null,
 			wkn: snap.wkn,
 			currency: snap.currency,
-			classification: classificationFor(hit.entityType),
+			classification: classificationFor(hit.entityType, hit.entitySubType),
 			exposure: snap.exposure
 		};
 	} catch (err) {
 		if (err instanceof RateLimitError) throw err;
-		return { name: hit.name, isin: hit.isin ?? null, wkn: null, currency: null, classification: classificationFor(hit.entityType) };
+		return {
+			name: hit.name,
+			isin: hit.isin ?? null,
+			wkn: null,
+			currency: null,
+			classification: classificationFor(hit.entityType, hit.entitySubType)
+		};
 	}
 }

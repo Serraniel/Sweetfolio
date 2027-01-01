@@ -5,6 +5,8 @@ export interface InstrumentData {
 	name: string | null;
 	isin: string | null;
 	wkn: string | null;
+	/** Yahoo symbol the prices came from. */
+	symbol?: string | null;
 	currency: string | null;
 	classification: AssetClassification | null;
 	/** Economic exposure, when the source describes it (Onvista). */

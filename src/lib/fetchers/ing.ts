@@ -11,7 +11,7 @@
 import type { PricePoint } from '#lib/domain/types.ts';
 import { instantToBerlinDate } from '#lib/core/dates.ts';
 import { normalizeSeries } from '#lib/core/series.ts';
-import { getJSON, type RequestOptions } from './http.ts';
+import { getProxiedJSON, type RequestOptions } from './http.ts';
 import type { InstrumentData } from './types.ts';
 
 export const ING_PROXY_PATH = '/proxy/ing/api/v1';
@@ -20,11 +20,6 @@ type RawPoint = [number, number | null];
 
 interface ChartResponse {
 	instruments?: Array<{ data?: RawPoint[]; isin?: string; name?: string }>;
-}
-
-function baseUrl(): string {
-	const origin = typeof location === 'undefined' ? 'http://localhost' : location.origin;
-	return origin + ING_PROXY_PATH;
 }
 
 export function toPricePoints(data: readonly RawPoint[] | undefined): PricePoint[] {
@@ -37,7 +32,11 @@ export function toPricePoints(data: readonly RawPoint[] | undefined): PricePoint
 }
 
 export async function fetchByISIN(isin: string, opts?: RequestOptions): Promise<InstrumentData> {
-	const raw = await getJSON<ChartResponse>(`${baseUrl()}/charts/shm/${encodeURIComponent(isin)}?timeRange=Maximum`, opts);
+	const raw = await getProxiedJSON<ChartResponse>(
+		'ING',
+		`${ING_PROXY_PATH}/charts/shm/${encodeURIComponent(isin)}?timeRange=Maximum`,
+		opts
+	);
 	const inst = raw.instruments?.[0];
 	const prices = toPricePoints(inst?.data);
 	if (!inst || prices.length === 0) throw new Error(`ING has no prices for ${isin}.`);

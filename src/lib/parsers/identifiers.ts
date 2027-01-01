@@ -33,13 +33,20 @@ export function isValidTicker(value: string): boolean {
 	return /^[A-Z0-9]{2,10}$/.test(v) && !isValidISIN(v) && !isValidWKN(v);
 }
 
-export type IdentifierType = 'isin' | 'wkn' | 'ticker';
+/** Symbol with an exchange suffix or special character, e.g. `VGWL.DE`, `BRK-B`, `^GDAXI`, `BTC-EUR`. */
+export function isValidSymbol(value: string): boolean {
+	const v = value.trim().toUpperCase();
+	return /^\^?[A-Z0-9]{1,12}([.\-=][A-Z0-9]{1,6}){0,2}$/.test(v) && /[.\-=^]/.test(v);
+}
+
+export type IdentifierType = 'isin' | 'wkn' | 'ticker' | 'symbol';
 
 export function detectIdentifier(value: string): IdentifierType | null {
 	const v = value.trim().toUpperCase();
 	if (isValidISIN(v)) return 'isin';
 	if (isValidWKN(v)) return 'wkn';
 	if (isValidTicker(v)) return 'ticker';
+	if (isValidSymbol(v)) return 'symbol';
 	return null;
 }
 
